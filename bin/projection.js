@@ -1,29 +1,44 @@
 import { parseArgs } from 'node:util';
 import { analyzeFiles } from '../screening/analyze.js';
 import { ingestCase, inspectCase, replayCase } from '../archive/case.js';
-import { writeTrainingCapture } from '../capture/controller.js';
+import { writeTrainingCapture, writeTrainingHandoff } from '../capture/controller.js';
 import { investigateCase } from '../archive/investigate.js';
 import { compareCases } from '../archive/compare.js';
 import { readSelectedFrames } from '../capture/describe.js';
+import { ingestHandoff, inspectHandoff, replayHandoff } from '../archive/handoff.js';
+import { investigateHandoff } from '../archive/handoff-investigate.js';
+import { analyzeHandoffFiles } from '../handoff/analyze-files.js';
 
 const usage = `projection <operation> [options]
   capture --out <file> [--profile incident|clear|incomplete]
+  capture-handoff --dir <directory> --prefix <name>
   analyze --capture <file> --symbols <file> --schedule <file>
+  analyze-handoff --primary <file> --backup <file> --symbols <file> --schedule <file> --handoff <file>
   ingest  --archive <directory> --capture <file> --symbols <file> --schedule <file>
   inspect --archive <directory> --id <receipt>
   replay  --archive <directory> --id <receipt>
   investigate --archive <directory> --id <receipt> --screening <screening>
   compare --archive <directory> --before <receipt> --after <receipt>
+  ingest-handoff --archive <directory> --primary <file> --backup <file> --symbols <file> --schedule <file> --handoff <file>
+  inspect-handoff --archive <directory> --id <receipt>
+  replay-handoff --archive <directory> --id <receipt>
+  investigate-handoff --archive <directory> --id <receipt>
   frames --capture <file> --offsets <comma-separated byte offsets>`;
 
 const commands = {
   capture: { required: ['out'], optional: ['profile'] },
+  'capture-handoff': { required: ['dir', 'prefix'], optional: [] },
   analyze: { required: ['capture', 'symbols', 'schedule'], optional: [] },
+  'analyze-handoff': { required: ['primary', 'backup', 'symbols', 'schedule', 'handoff'], optional: [] },
   ingest: { required: ['archive', 'capture', 'symbols', 'schedule'], optional: [] },
   inspect: { required: ['archive', 'id'], optional: [] },
   replay: { required: ['archive', 'id'], optional: [] },
   investigate: { required: ['archive', 'id', 'screening'], optional: [] },
   compare: { required: ['archive', 'before', 'after'], optional: [] },
+  'ingest-handoff': { required: ['archive', 'primary', 'backup', 'symbols', 'schedule', 'handoff'], optional: [] },
+  'inspect-handoff': { required: ['archive', 'id'], optional: [] },
+  'replay-handoff': { required: ['archive', 'id'], optional: [] },
+  'investigate-handoff': { required: ['archive', 'id'], optional: [] },
   frames: { required: ['capture', 'offsets'], optional: [] }
 };
 
@@ -49,8 +64,23 @@ async function execute(command, values) {
     case 'capture':
       await writeTrainingCapture(values.out, values.profile);
       return { path: values.out, profile: values.profile ?? 'incident' };
+    case 'capture-handoff':
+      return writeTrainingHandoff(values.dir, values.prefix);
     case 'analyze':
       return analyzeFiles(values);
+    case 'analyze-handoff':
+      return analyzeHandoffFiles(values);
+    case 'ingest-handoff':
+      return ingestHandoff(values.archive, {
+        primaryCapture: values.primary, backupCapture: values.backup,
+        symbols: values.symbols, schedule: values.schedule, handoff: values.handoff
+      });
+    case 'inspect-handoff':
+      return inspectHandoff(values.archive, values.id);
+    case 'replay-handoff':
+      return replayHandoff(values.archive, values.id);
+    case 'investigate-handoff':
+      return investigateHandoff(values.archive, values.id);
     case 'ingest':
       return ingestCase(values.archive, values);
     case 'inspect':

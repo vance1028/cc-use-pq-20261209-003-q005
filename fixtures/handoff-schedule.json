@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "screenings": [
+    {
+      "id": "handoff-matinee",
+      "venue": "Training Relay Hall",
+      "device": 11,
+      "opensMs": 1795000000000,
+      "closesMs": 1795000000120,
+      "pictureDueMs": 1795000000040,
+      "assistDueMs": 1795000000080,
+      "assistRequired": true
+    }
+  ]
+}

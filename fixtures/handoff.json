@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "screening": "handoff-matinee",
+  "sources": {"primary": 11, "backup": 12},
+  "toleranceMs": 5,
+  "handover": {"opensMs": 1795000000000, "closesMs": 1795000000120},
+  "operatorRole": "primary"
+}

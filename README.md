@@ -28,6 +28,31 @@ node bin/projection.js ingest --archive work/archive --capture work/matinee.lux 
 
 成功输出为 JSON。参数、完整性、读写和文档错误输出到 stderr，退出码非零。受损采集仍可得到成功的结果，其中包含未能确定的场次判断及损坏位置。
 
+## 双记录仪交接取证
+
+两台记录仪同时跟随同一台放映控制器，各自拥有独立的设备编号与序号空间。主录仪写入失败时，备录仪仍可能采到同一时段的证据。交接规格（版本 1）给出场次 ID、主备记录仪设备号、交接时间窗和动作配对容差毫秒；同一物理动作在两路的墙钟时间可能相近但不必完全相同。规格中的角色绑定（`primary`/`backup`）决定证据归属，与命令行交付文件的先后顺序无关，相同输入产生字节一致的报告。
+
+```sh
+node bin/projection.js capture-handoff --dir work --prefix relay
+node bin/projection.js analyze-handoff --primary work/relay.primary.lux \
+  --backup work/relay.backup.lux --symbols fixtures/symbols.json \
+  --schedule fixtures/handoff-schedule.json --handoff fixtures/handoff.json
+node bin/projection.js ingest-handoff --archive work/handoff-archive \
+  --primary work/relay.primary.lux --backup work/relay.backup.lux \
+  --symbols fixtures/symbols.json --schedule fixtures/handoff-schedule.json \
+  --handoff fixtures/handoff.json
+```
+
+`analyze-handoff` 与 `ingest-handoff` 读取两份采集、共用一套符号、场次和交接规格。交接报告对每个里程碑（请求、画面、辅助声道、停止）给出独立于任一记录仪的合并判定，并为每份证词保留可回放的取证位置：
+
+- `corroborated`（共同印证）：两路在容差内记录到同一动作，两个取证位置都保留，按墙钟时间、角色和字节偏移稳定排序。
+- `backup-fill` / `primary-fill`（补采）：仅一侧记录到的确定证据。一侧因缺帧没有覆盖时，另一侧有充分证据即可接续；备录补上的中断与里程碑列入 `backupFills`。
+- `disputed`（无法裁决）：两路在交接窗内对同一时刻给出互相排斥的动作身份（例如一侧为辅助声道、另一侧为停止），或仅有的中断证词没有可确认终点。此时不会因某台仪器通常是主录就把另一侧证词视为不存在，也不会把本该补采的声道状态判为已确认。
+
+每条证据都标注来源记录仪（`role`、`device`）、各自采集内的字节偏移、序号、时钟锚点偏移和墙钟时间。`conflicts` 区分 `identity-conflict`（两侧互斥证词）与 `exclusive-claim`（一侧覆盖完整而另一侧对某里程碑保持沉默）。两路覆盖取并集判断场次窗是否完整；任一侧缺帧不会污染另一侧，独立可验证的部分即使在存在争议时仍然可用。
+
+`inspect-handoff`、`replay-handoff` 与 `investigate-handoff` 使用交接凭据 ID。复验会重新校验两份采集的摘要与长度并重算报告；复核按来源分别打开两份采集，逐一核对物理帧，并标明每个帧属于哪台记录仪、对应哪份归档对象。篡改任一采集都会在复验和复核时被完整性校验拦截。
+
 ## 采集协议
 
 采集程序写入小端序的 40 字节定长帧。不同设备的帧可以交错。每台设备每次启动后从序号零开始逐一递增。重复传输会留下完全相同的帧。原始时钟是会绕回的 32 位毫秒计数器，正向差超过半圈时切断连续性。解码可从无法识别的字节或错误帧之后恢复，并保留有效帧的物理位置。

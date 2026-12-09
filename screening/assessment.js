@@ -160,3 +160,7 @@ export function assessScreenings(schedule, timeline) {
   for (const screening of screenings) totals[screening.disposition]++;
   return { screenings, totals, unattached };
 }
+
+export function assessDevice(slot, events, coverage) {
+  return assessSlot(slot, events, new CoverageIndex(coverage));
+}
